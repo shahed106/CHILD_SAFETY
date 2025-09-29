@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Child Safety Monitor - Simple</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #1a2a6c, #b21f1f, #fdbb2d);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            width: 100%;
+            max-width: 1000px;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.5);
+            overflow: hidden;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #4a90e2, #50c9c3);
+            color: white;
+            padding: 30px;
+            text-align: center;
+            position: relative;
+        }
+        
+        .header h1 {
+            font-size: 28px;
+            margin-bottom: 10px;
+        }
+        
+        .header p {
+            opacity: 0.9;
+            font-size: 16px;
+        }
+        
+        .status-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 25px;
+            padding: 30px;
+        }
+        
+        .status-card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            text-align: center;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+            transition: all 0.3s ease;
+            border-left: 5px solid #ddd;
+        }
+        
+        .status-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+        }
+        
+        .status-card.connected {
+            border-left-color: #27ae60;
+            background: rgba(39, 174, 96, 0.05);
+        }
+        
+        .status-card.disconnected {
+            border-left-color: #e74c3c;
+            background: rgba(231, 76, 60, 0.05);
+        }
+        
+        .status-card.warning {
+            border-left-color: #f39c12;
+            background: rgba(243, 156, 18, 0.05);
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.8; transform: scale(1.02); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+        
+        .card-title {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 15px;
+            color: #2c3e50;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #eee;
+        }
+        
+        .card-value {
+            font-size: 22px;
+            font-weight: bold;
+            margin-bottom: 10px;
+            white-space: pre-line;
+            line-height: 1.3;
+        }
+        
+        .connected .card-value {
+            color: #27ae60;
+        }
+        
+        .disconnected .card-value {
+            color: #e74c3c;
+        }
+        
+        .warning .card-value {
+            color: #f39c12;
+        }
+        
+        .card-time {
+            font-size: 12px;
+            color: #7f8c8d;
+            font-style: italic;
+        }
+        
+        .logs {
+            background: #2c3e50;
+            color: #ecf0f1;
+            margin: 20px;
+            border-radius: 15px;
+            max-height: 350px;
+            overflow-y: auto;
+            box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.2);
+        }
+        
+        .log-entry {
+            padding: 12px 20px;
+            border-bottom: 1px solid #34495e;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            transition: background 0.3s;
+        }
+        
+        .log-entry:hover {
+            background: #34495e;
+        }
+        
+        .log-entry.important {
+            background: #3498db;
+            color: white;
+            font-weight: bold;
+            border-left: 4px solid #2980b9;
+        }
+        
+        .log-entry:last-child {
+            border-bottom: none;
+        }
+        
+        /* Responsive design */
+        @media (max-width: 768px) {
+            .container {
+                margin: 10px;
+                border-radius: 15px;
+            }
+            
+            .status-grid {
+                grid-template-columns: 1fr;
+                gap: 15px;
+                padding: 20px;
+            }
+            
+            .header h1 {
+                font-size: 24px;
+            }
+            
+            .card-value {
+                font-size: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🛡️ Child Safety Monitor</h1>
+            <p>Simple Status Dashboard</p>
+        </div>
+        
+        <div class="status-grid">
+            <div class="status-card" id="motion-card">
+                <div class="card-title">🏃 Motion Status</div>
+                <div class="card-value" id="motion-value">WAITING...</div>
+                <div class="card-time" id="motion-time">--:--:--</div>
+            </div>
+            
+            <div class="status-card" id="wifi-card">
+                <div class="card-title">📶 WiFi</div>
+                <div class="card-value" id="wifi-value">WAITING...</div>
+                <div class="card-time" id="wifi-time">--:--:--</div>
+            </div>
+            
+            <div class="status-card" id="bluetooth-card">
+                <div class="card-title">📱 Bluetooth</div>
+                <div class="card-value" id="bluetooth-value">WAITING...</div>
+                <div class="card-time" id="bluetooth-time">--:--:--</div>
+            </div>
+            
+            <div class="status-card" id="emergency-card">
+                <div class="card-title">🚨 Emergency</div>
+                <div class="card-value" id="emergency-value">WAITING...</div>
+                <div class="card-time" id="emergency-time">--:--:--</div>
+            </div>
+        </div>
+        
+        <div class="logs" id="logs">
+            <div class="log-entry important">📱 Child Safety Monitor - Simple Mode</div>
+        </div>
+    </div>
+
+    <script>
+        let lastData = {};
+        
+        function log(message, important = false) {
+            const logs = document.getElementById('logs');
+            const time = new Date().toLocaleTimeString();
+            const entry = document.createElement('div');
+            entry.className = important ? 'log-entry important' : 'log-entry';
+            entry.textContent = `[${time}] ${message}`;
+            logs.appendChild(entry);
+            logs.scrollTop = logs.scrollHeight;
+            
+            // Keep only last 20 logs
+            if (logs.children.length > 20) {
+                logs.removeChild(logs.firstChild);
+            }
+        }
+        
+        function updateCard(cardId, value, className = '') {
+            const card = document.getElementById(`${cardId}-card`);
+            const valueEl = document.getElementById(`${cardId}-value`);
+            const timeEl = document.getElementById(`${cardId}-time`);
+            
+            card.className = `status-card ${className}`;
+            valueEl.textContent = value;
+            timeEl.textContent = new Date().toLocaleTimeString();
+        }
+        
+        function checkForUpdates() {
+            fetch('/api/status')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success && data.data) {
+                        handleStatusUpdate(data.data);
+                    }
+                })
+                .catch(error => {
+                    // Silently handle errors - no spam
+                });
+        }
+        
+        function handleStatusUpdate(data) {
+            let hasChanges = false;
+            
+            // Motion Status - show time since no movement
+            if (data.motion) {
+                const isMoving = data.motion.isMoving;
+                const noMovementAlert = data.motion.noMovementAlert;
+                
+                let motionText = isMoving ? 'MOVING' : 'STILL';
+                let motionClass = isMoving ? 'connected' : '';
+                
+                if (noMovementAlert) {
+                    motionText = 'NO MOVEMENT\n(30+ seconds)';
+                    motionClass = 'warning';
+                }
+                
+                if (lastData.motionStatus !== motionText) {
+                    updateCard('motion', motionText, motionClass);
+                    log(`🏃 Motion: ${isMoving ? 'Child is moving' : noMovementAlert ? 'Child stopped moving (30+ sec)' : 'Child is still'}`, true);
+                    lastData.motionStatus = motionText;
+                    hasChanges = true;
+                }
+            }
+            
+            // WiFi Status
+            if (data.wifi) {
+                const connected = data.wifi.connected;
+                const wifiText = connected ? `CONNECTED\n${data.wifi.ip}` : 'DISCONNECTED';
+                const wifiClass = connected ? 'connected' : 'disconnected';
+                
+                if (lastData.wifiStatus !== connected) {
+                    updateCard('wifi', wifiText, wifiClass);
+                    log(`📶 WiFi: ${connected ? 'Connected' : 'Disconnected'}`, true);
+                    lastData.wifiStatus = connected;
+                    hasChanges = true;
+                }
+            }
+            
+            // Bluetooth Status
+            if (data.bluetooth) {
+                const connected = data.bluetooth.connected;
+                const bluetoothText = connected ? 'CONNECTED' : 'DISCONNECTED';
+                const bluetoothClass = connected ? 'connected' : 'disconnected';
+                
+                if (lastData.bluetoothStatus !== connected) {
+                    updateCard('bluetooth', bluetoothText, bluetoothClass);
+                    log(`📱 Bluetooth: ${connected ? 'Connected' : 'Disconnected'}`, true);
+                    lastData.bluetoothStatus = connected;
+                    hasChanges = true;
+                }
+            }
+            
+            // Emergency Button
+            if (data.button) {
+                const pressed = data.button.pressed;
+                const emergencyText = pressed ? 'ACTIVE' : 'INACTIVE';
+                const emergencyClass = pressed ? 'warning' : '';
+                
+                if (lastData.emergencyStatus !== pressed) {
+                    updateCard('emergency', emergencyText, emergencyClass);
+                    log(`🚨 Emergency Button: ${pressed ? 'PRESSED!' : 'Released'}`, true);
+                    lastData.emergencyStatus = pressed;
+                    hasChanges = true;
+                }
+            }
+            
+            // Only log if there are actual changes
+            if (hasChanges) {
+                log('📊 Status updated');
+            }
+        }
+        
+        // Initial load
+        document.addEventListener('DOMContentLoaded', function() {
+            log('🚀 Child Safety Monitor started', true);
+            log('💡 Only showing important changes - no spam refresh');
+            
+            // Check for updates every 5 seconds (less frequent)
+            setInterval(checkForUpdates, 5000);
+            
+            // Initial check after 2 seconds
+            setTimeout(checkForUpdates, 2000);
+        });
+    </script>
+</body>
+</html>

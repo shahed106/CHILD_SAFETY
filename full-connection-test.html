@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>WebSocket & Backend Connection Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; background: #1a1a1a; color: #fff; }
+        .status { padding: 10px; margin: 5px 0; border-radius: 5px; }
+        .success { background: #4CAF50; }
+        .error { background: #f44336; }
+        .info { background: #2196F3; }
+        .warning { background: #ff9800; }
+        button { padding: 10px 20px; margin: 5px; font-size: 16px; cursor: pointer; border: none; border-radius: 5px; }
+        .test-btn { background: #2196F3; color: white; }
+        .websocket-btn { background: #4CAF50; color: white; }
+        .api-btn { background: #ff9800; color: white; }
+        #results { margin-top: 20px; max-height: 400px; overflow-y: auto; }
+    </style>
+</head>
+<body>
+    <h1>🔗 Frontend-Backend Connection Test</h1>
+    
+    <div>
+        <button class="websocket-btn" onclick="testWebSocket()">🔌 Test WebSocket Connection</button>
+        <button class="api-btn" onclick="testAPI()">📡 Test HTTP API</button>
+        <button class="test-btn" onclick="testPolling()">🔄 Test HTTP Polling</button>
+        <button onclick="clearResults()">🗑️ Clear Results</button>
+    </div>
+    
+    <div id="results"></div>
+    
+    <script>
+        let ws = null;
+        let pollingInterval = null;
+        const WEBSOCKET_URL = 'ws://localhost:8081';
+        const API_URL = 'http://localhost:8000';
+        
+        function log(message, type = 'info') {
+            const results = document.getElementById('results');
+            const div = document.createElement('div');
+            div.className = `status ${type}`;
+            div.innerHTML = `[${new Date().toLocaleTimeString()}] ${message}`;
+            results.appendChild(div);
+            results.scrollTop = results.scrollHeight;
+            console.log(message);
+        }
+        
+        function clearResults() {
+            document.getElementById('results').innerHTML = '';
+        }
+        
+        // Test WebSocket Connection
+        function testWebSocket() {
+            log('🔌 Testing WebSocket connection to: ' + WEBSOCKET_URL, 'info');
+            
+            if (ws) {
+                ws.close();
+                ws = null;
+            }
+            
+            try {
+                ws = new WebSocket(WEBSOCKET_URL);
+                
+                ws.onopen = function(event) {
+                    log('✅ WebSocket CONNECTED successfully!', 'success');
+                    log('📊 Connection details: readyState=' + ws.readyState + ', url=' + ws.url, 'info');
+                };
+                
+                ws.onmessage = function(event) {
+                    log('📨 WebSocket message received: ' + event.data, 'success');
+                    try {
+                        const data = JSON.parse(event.data);
+                        log('📦 Parsed JSON: ' + JSON.stringify(data, null, 2), 'info');
+                    } catch (e) {
+                        log('⚠️ Message is not JSON format', 'warning');
+                    }
+                };
+                
+                ws.onclose = function(event) {
+                    log(`❌ WebSocket CLOSED. Code: ${event.code}, Reason: ${event.reason || 'No reason'}`, 'error');
+                };
+                
+                ws.onerror = function(error) {
+                    log('❌ WebSocket ERROR: ' + (error.message || 'Connection failed'), 'error');
+                    console.error('WebSocket full error:', error);
+                };
+                
+                // Connection timeout check
+                setTimeout(() => {
+                    if (ws && ws.readyState === WebSocket.CONNECTING) {
+                        log('⏰ WebSocket still connecting after 5 seconds...', 'warning');
+                    }
+                }, 5000);
+                
+            } catch (error) {
+                log('❌ WebSocket creation failed: ' + error.message, 'error');
+            }
+        }
+        
+        // Test HTTP API
+        async function testAPI() {
+            log('📡 Testing HTTP API connection to: ' + API_URL, 'info');
+            
+            try {
+                // Test 1: Backend status
+                const response = await fetch(API_URL + '/api/status', {
+                    method: 'GET',
+                    mode: 'cors'
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    log('✅ HTTP API connection successful!', 'success');
+                    log('📊 System data received: ' + JSON.stringify(data, null, 2), 'info');
+                    
+                    // Check ESP32 data
+                    if (data.data) {
+                        if (data.data.wifi) {
+                            log(`📶 ESP32 WiFi: ${data.data.wifi.connected ? 'Connected' : 'Disconnected'} (IP: ${data.data.wifi.ip || 'Unknown'})`, data.data.wifi.connected ? 'success' : 'warning');
+                        }
+                        if (data.data.motion) {
+                            log(`🎯 Motion Status: ${data.data.motion.isMoving ? 'Moving' : 'Still'} (Alert: ${data.data.motion.noMovementAlert ? 'YES' : 'NO'})`, data.data.motion.noMovementAlert ? 'error' : 'info');
+                        }
+                        if (data.data.button) {
+                            log(`🆘 Button Status: ${data.data.button.pressed ? 'PRESSED' : 'Normal'}`, data.data.button.pressed ? 'error' : 'info');
+                        }
+                        if (data.data.bluetooth) {
+                            log(`📱 Bluetooth: ${data.data.bluetooth.connected ? 'Connected' : 'Disconnected'}`, data.data.bluetooth.connected ? 'success' : 'warning');
+                        }
+                    }
+                } else {
+                    log(`❌ HTTP API error: ${response.status} ${response.statusText}`, 'error');
+                }
+            } catch (error) {
+                log(`❌ HTTP API failed: ${error.message}`, 'error');
+                log('💡 Possible issues: Backend offline, CORS blocked, port unavailable', 'warning');
+            }
+        }
+        
+        // Test HTTP Polling (like frontend does)
+        function testPolling() {
+            if (pollingInterval) {
+                clearInterval(pollingInterval);
+                pollingInterval = null;
+                log('🛑 HTTP polling stopped', 'info');
+                return;
+            }
+            
+            log('🔄 Starting HTTP polling every 3 seconds...', 'info');
+            let pollCount = 0;
+            
+            pollingInterval = setInterval(async () => {
+                pollCount++;
+                try {
+                    const response = await fetch(API_URL + '/api/status');
+                    const data = await response.json();
+                    
+                    if (data.success) {
+                        log(`📊 Poll #${pollCount}: Data received successfully`, 'success');
+                        
+                        // Check for changes
+                        if (data.data.button && data.data.button.pressed) {
+                            log('🆘 ALERT: Emergency button detected in polling!', 'error');
+                        }
+                        if (data.data.motion && data.data.motion.noMovementAlert) {
+                            log('🚨 ALERT: No movement alert detected in polling!', 'error');
+                        }
+                    } else {
+                        log(`❌ Poll #${pollCount}: Backend returned error`, 'error');
+                    }
+                } catch (error) {
+                    log(`❌ Poll #${pollCount}: Failed - ${error.message}`, 'error');
+                }
+            }, 3000);
+            
+            // Auto-stop after 30 seconds
+            setTimeout(() => {
+                if (pollingInterval) {
+                    clearInterval(pollingInterval);
+                    pollingInterval = null;
+                    log('⏰ Auto-stopped polling after 30 seconds', 'info');
+                }
+            }, 30000);
+        }
+        
+        // Auto-test on page load
+        window.onload = function() {
+            log('🚀 Connection test page loaded', 'info');
+            log('🎯 Backend: ' + API_URL, 'info');
+            log('🎯 WebSocket: ' + WEBSOCKET_URL, 'info');
+            
+            // Auto-test after 1 second
+            setTimeout(() => {
+                log('🔄 Starting automatic connection tests...', 'info');
+                testAPI();
+                setTimeout(testWebSocket, 2000);
+            }, 1000);
+        };
+    </script>
+</body>
+</html>

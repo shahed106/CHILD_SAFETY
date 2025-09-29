@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Child Safety Monitor - Working</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+        
+        .header {
+            background: linear-gradient(45deg, #ff6b6b, #4ecdc4);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+        
+        .status-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            padding: 30px;
+        }
+        
+        .status-card {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+            text-align: center;
+            border-left: 5px solid #ddd;
+            transition: all 0.3s ease;
+        }
+        
+        .status-card.active {
+            border-left-color: #28a745;
+            background: #d4edda;
+        }
+        
+        .status-card.warning {
+            border-left-color: #ffc107;
+            background: #fff3cd;
+        }
+        
+        .status-card.danger {
+            border-left-color: #dc3545;
+            background: #f8d7da;
+        }
+        
+        .card-title {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: #495057;
+        }
+        
+        .card-value {
+            font-size: 24px;
+            font-weight: bold;
+            margin-bottom: 5px;
+            white-space: pre-line;
+            line-height: 1.2;
+        }
+        
+        .card-time {
+            font-size: 12px;
+            color: #6c757d;
+        }
+        
+        .logs {
+            background: #212529;
+            color: #fff;
+            margin: 20px;
+            border-radius: 10px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        
+        .log-entry {
+            padding: 8px 15px;
+            border-bottom: 1px solid #495057;
+            font-family: monospace;
+            font-size: 13px;
+        }
+        
+        .connection-test {
+            margin: 20px;
+            padding: 20px;
+            background: #e9ecef;
+            border-radius: 10px;
+            text-align: center;
+        }
+        
+        .test-button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        
+        .test-button:hover {
+            background: #0056b3;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🛡️ Child Safety Monitor</h1>
+            <p>Real-time ESP32 Status Dashboard</p>
+        </div>
+        
+        <div class="connection-test">
+            <h3>Connection Test</h3>
+            <button class="test-button" onclick="testBackend()">Test Backend</button>
+            <button class="test-button" onclick="testWebSocket()">Test WebSocket</button>
+            <button class="test-button" onclick="startRealTime()">Start Real-time</button>
+            <div id="connection-status" style="margin-top: 10px; font-weight: bold;"></div>
+        </div>
+        
+        <div class="status-grid">
+            <div class="status-card" id="motion-card">
+                <div class="card-title">🏃 Motion Detection</div>
+                <div class="card-value" id="motion-value">WAITING</div>
+                <div class="card-time" id="motion-time">--:--:--</div>
+            </div>
+            
+            <div class="status-card" id="wifi-card">
+                <div class="card-title">📶 WiFi Status</div>
+                <div class="card-value" id="wifi-value">WAITING</div>
+                <div class="card-time" id="wifi-time">--:--:--</div>
+            </div>
+            
+            <div class="status-card" id="bluetooth-card">
+                <div class="card-title">📱 Bluetooth</div>
+                <div class="card-value" id="bluetooth-value">WAITING</div>
+                <div class="card-time" id="bluetooth-time">--:--:--</div>
+            </div>
+            
+            <div class="status-card" id="emergency-card">
+                <div class="card-title">🚨 Emergency</div>
+                <div class="card-value" id="emergency-value">INACTIVE</div>
+                <div class="card-time" id="emergency-time">--:--:--</div>
+            </div>
+        </div>
+        
+        <div class="logs" id="logs">
+            <div class="log-entry">📱 System initializing...</div>
+        </div>
+    </div>
+
+    <script>
+        let ws = null;
+        let polling = null;
+        
+        function log(message) {
+            const logs = document.getElementById('logs');
+            const time = new Date().toLocaleTimeString();
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            entry.textContent = `[${time}] ${message}`;
+            logs.appendChild(entry);
+            logs.scrollTop = logs.scrollHeight;
+            
+            // Keep only last 50 logs
+            if (logs.children.length > 50) {
+                logs.removeChild(logs.firstChild);
+            }
+        }
+        
+        function updateStatus(type, value, status = 'active') {
+            const card = document.getElementById(`${type}-card`);
+            const valueEl = document.getElementById(`${type}-value`);
+            const timeEl = document.getElementById(`${type}-time`);
+            
+            card.className = `status-card ${status}`;
+            valueEl.textContent = value;
+            timeEl.textContent = new Date().toLocaleTimeString();
+        }
+        
+        async function testBackend() {
+            const statusEl = document.getElementById('connection-status');
+            statusEl.textContent = 'Testing backend...';
+            
+            try {
+                const response = await fetch('/api/status', {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    statusEl.textContent = '✅ Backend Connected!';
+                    statusEl.style.color = 'green';
+                    log('✅ Backend API test successful');
+                    log(`📡 Data received: ${JSON.stringify(data)}`);
+                    
+                    // Update UI with received data
+                    if (data.data) {
+                        // Motion status
+                        if (data.data.motion) {
+                            updateStatus('motion', data.data.motion.isMoving ? 'MOVING' : 'STILL');
+                        }
+                        
+                        // WiFi status with IP address
+                        if (data.data.wifi) {
+                            const wifiText = data.data.wifi.connected ? 
+                                `CONNECTED\n${data.data.wifi.ip || ''}` : 'DISCONNECTED';
+                            updateStatus('wifi', wifiText, data.data.wifi.connected ? 'active' : 'warning');
+                        }
+                        
+                        // Bluetooth status - fix the nested structure
+                        if (data.data.bluetooth) {
+                            updateStatus('bluetooth', data.data.bluetooth.connected ? 'CONNECTED' : 'DISCONNECTED');
+                        }
+                        
+                        // Emergency status
+                        if (data.data.button) {
+                            updateStatus('emergency', data.data.button.pressed ? 'ACTIVE' : 'INACTIVE');
+                        }
+                    }
+                } else {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+            } catch (error) {
+                statusEl.textContent = `❌ Backend Error: ${error.message}`;
+                statusEl.style.color = 'red';
+                log(`❌ Backend test failed: ${error.message}`);
+            }
+        }
+        
+        function testWebSocket() {
+            const statusEl = document.getElementById('connection-status');
+            statusEl.textContent = 'Testing WebSocket...';
+            
+            try {
+                ws = new WebSocket('ws://localhost:8081');
+                
+                ws.onopen = function() {
+                    statusEl.textContent = '✅ WebSocket Connected!';
+                    statusEl.style.color = 'green';
+                    log('✅ WebSocket connection established');
+                };
+                
+                ws.onmessage = function(event) {
+                    try {
+                        const data = JSON.parse(event.data);
+                        log(`📨 WebSocket data: ${JSON.stringify(data)}`);
+                        
+                        // Update UI with correct data structure
+                        if (data.motion) {
+                            updateStatus('motion', data.motion.isMoving ? 'MOVING' : 'STILL');
+                        }
+                        if (data.wifi) {
+                            const wifiText = data.wifi.connected ? 
+                                `CONNECTED\n${data.wifi.ip || ''}` : 'DISCONNECTED';
+                            updateStatus('wifi', wifiText, data.wifi.connected ? 'active' : 'warning');
+                        }
+                        if (data.bluetooth) {
+                            updateStatus('bluetooth', data.bluetooth.connected ? 'CONNECTED' : 'DISCONNECTED');
+                        }
+                        if (data.button) {
+                            updateStatus('emergency', data.button.pressed ? 'ACTIVE' : 'INACTIVE');
+                        }
+                    } catch (e) {
+                        log(`📨 WebSocket message: ${event.data}`);
+                    }
+                };
+                
+                ws.onerror = function(error) {
+                    statusEl.textContent = '❌ WebSocket Error';
+                    statusEl.style.color = 'red';
+                    log(`❌ WebSocket error: ${error.message || 'Connection failed'}`);
+                };
+                
+                ws.onclose = function() {
+                    statusEl.textContent = '❌ WebSocket Disconnected';
+                    statusEl.style.color = 'orange';
+                    log('🔌 WebSocket connection closed');
+                };
+            } catch (error) {
+                statusEl.textContent = `❌ WebSocket Error: ${error.message}`;
+                statusEl.style.color = 'red';
+                log(`❌ WebSocket test failed: ${error.message}`);
+            }
+        }
+        
+        function startRealTime() {
+            log('🔄 Starting real-time monitoring...');
+            
+            // Start polling every 3 seconds
+            if (polling) clearInterval(polling);
+            
+            polling = setInterval(async () => {
+                try {
+                    const response = await fetch('/api/status');
+                    if (response.ok) {
+                        const data = await response.json();
+                        
+                        if (data.success && data.data) {
+                            // Log with correct structure
+                            const motionStatus = data.data.motion ? (data.data.motion.isMoving ? 'MOVING' : 'STILL') : 'NO DATA';
+                            const wifiStatus = data.data.wifi ? data.data.wifi.connected : false;
+                            const bluetoothStatus = data.data.bluetooth ? data.data.bluetooth.connected : false;
+                            
+                            log(`📊 Real-time update: Motion=${motionStatus}, WiFi=${wifiStatus}, Bluetooth=${bluetoothStatus}`);
+                            
+                            // Motion status
+                            if (data.data.motion) {
+                                updateStatus('motion', data.data.motion.isMoving ? 'MOVING' : 'STILL');
+                            }
+                            
+                            // WiFi status with IP address
+                            if (data.data.wifi) {
+                                const wifiText = data.data.wifi.connected ? 
+                                    `CONNECTED\n${data.data.wifi.ip || ''}` : 'DISCONNECTED';
+                                updateStatus('wifi', wifiText, data.data.wifi.connected ? 'active' : 'warning');
+                            }
+                            
+                            // Bluetooth status - fix the nested structure
+                            if (data.data.bluetooth) {
+                                updateStatus('bluetooth', data.data.bluetooth.connected ? 'CONNECTED' : 'DISCONNECTED');
+                            }
+                            
+                            // Emergency status
+                            if (data.data.button) {
+                                updateStatus('emergency', data.data.button.pressed ? 'ACTIVE' : 'INACTIVE');
+                            }
+                        }
+                    }
+                } catch (error) {
+                    log(`❌ Polling error: ${error.message}`);
+                }
+            }, 3000);
+            
+            log('✅ Real-time monitoring started (3s intervals)');
+        }
+        
+        // Auto-start when page loads
+        document.addEventListener('DOMContentLoaded', function() {
+            log('🚀 Child Safety Monitor loaded');
+            
+            // Detect if running in VS Code browser
+            const userAgent = navigator.userAgent.toLowerCase();
+            const isVSCode = userAgent.includes('vscode') || window.location.href.includes('vscodeBrowserReqId');
+            
+            if (isVSCode) {
+                log('⚠️ VS Code browser detected - network restrictions may apply');
+                log('💡 For full functionality, copy URL to Chrome/Firefox');
+                
+                // Show fallback demo data
+                setTimeout(() => {
+                    showFallbackData();
+                }, 1000);
+            } else {
+                log('💡 Click "Test Backend" to check connection');
+                
+                // Auto-test backend after 2 seconds
+                setTimeout(testBackend, 2000);
+            }
+        });
+        
+        function showFallbackData() {
+            log('🎭 Showing demo data due to browser restrictions');
+            
+            const demoData = [
+                { motion: 'MOVING', wifi: true, bluetooth: true, emergency: false },
+                { motion: 'STILL', wifi: true, bluetooth: false, emergency: false },
+                { motion: 'NO MOVEMENT', wifi: false, bluetooth: true, emergency: true }
+            ];
+            
+            let index = 0;
+            setInterval(() => {
+                const data = demoData[index];
+                updateStatus('motion', data.motion, data.motion === 'NO MOVEMENT' ? 'danger' : 'active');
+                updateStatus('wifi', data.wifi ? 'CONNECTED' : 'DISCONNECTED', data.wifi ? 'active' : 'warning');
+                updateStatus('bluetooth', data.bluetooth ? 'CONNECTED' : 'DISCONNECTED', data.bluetooth ? 'active' : 'warning');
+                updateStatus('emergency', data.emergency ? 'ACTIVE' : 'INACTIVE', data.emergency ? 'danger' : 'active');
+                
+                log(`🔄 Demo update: Motion=${data.motion}, WiFi=${data.wifi}`);
+                index = (index + 1) % demoData.length;
+            }, 4000);
+        }
+    </script>
+</body>
+</html>

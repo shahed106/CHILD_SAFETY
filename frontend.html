@@ -1,0 +1,1553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Child Safety Monitor - Real-time Tracking</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #1a2a6c, #b21f1f, #fdbb2d);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            width: 100%;
+            max-width: 1000px;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.5);
+            overflow: hidden;
+        }
+        
+        header {
+            background: linear-gradient(135deg, #4a90e2, #50c9c3);
+            color: white;
+            padding: 20px;
+            text-align: center;
+            position: relative;
+        }
+        
+        h1 {
+            font-size: 28px;
+            margin-bottom: 10px;
+        }
+        
+        .subtitle {
+            opacity: 0.9;
+            font-size: 16px;
+        }
+        
+        .status-bar {
+            display: flex;
+            justify-content: space-between;
+            padding: 15px 20px;
+            background: #2c3e50;
+            color: white;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 14px;
+        }
+        
+        .status-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #7f8c8d;
+            transition: all 0.3s;
+        }
+        
+        .status-indicator.active {
+            background: #2ecc71;
+            box-shadow: 0 0 10px #2ecc71;
+        }
+        
+        .status-indicator.inactive {
+            background: #e74c3c;
+            box-shadow: 0 0 10px #e74c3c;
+        }
+        
+        .status-indicator.warning {
+            background: #f39c12;
+            box-shadow: 0 0 10px #f39c12;
+        }
+        
+        .main-content {
+            padding: 30px;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 25px;
+        }
+        
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+            transition: transform 0.3s;
+        }
+        
+        .card:hover {
+            transform: translateY(-5px);
+        }
+        
+        .card-title {
+            font-size: 18px;
+            color: #2c3e50;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #eee;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .device-status {
+            font-size: 24px;
+            font-weight: bold;
+            text-align: center;
+            margin: 15px 0;
+            padding: 15px;
+            border-radius: 10px;
+            transition: all 0.3s;
+        }
+        
+        .connected {
+            color: #27ae60;
+            background: rgba(39, 174, 96, 0.1);
+            border: 2px solid rgba(39, 174, 96, 0.3);
+        }
+        
+        .disconnected {
+            color: #e74c3c;
+            background: rgba(231, 76, 60, 0.1);
+            border: 2px solid rgba(231, 76, 60, 0.3);
+        }
+        
+        .demo {
+            color: #ff9800;
+            background: rgba(255, 152, 0, 0.1);
+            border: 2px solid rgba(255, 152, 0, 0.3);
+        }
+        
+        .alert-active {
+            color: #e74c3c;
+            background: rgba(231, 76, 60, 0.1);
+            animation: pulse 1.5s infinite;
+            border: 2px solid #e74c3c;
+        }
+        
+        @keyframes pulse {
+            0% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.7; transform: scale(1.02); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+        
+        .info-text {
+            text-align: center;
+            color: #7f8c8d;
+            font-size: 14px;
+            margin-top: 10px;
+        }
+        
+        .activity-log {
+            grid-column: span 2;
+        }
+        
+        .log-container {
+            height: 250px;
+            overflow-y: auto;
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 15px;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            border: 1px solid #dee2e6;
+        }
+        
+        .log-entry {
+            margin-bottom: 8px;
+            padding: 8px;
+            border-radius: 5px;
+            border-left: 3px solid #ddd;
+            background: white;
+            transition: all 0.3s;
+        }
+        
+        .log-entry:hover {
+            background: #f1f3f4;
+        }
+        
+        .timestamp {
+            color: #6c757d;
+            margin-right: 10px;
+            font-weight: bold;
+        }
+        
+        .message {
+            color: #495057;
+        }
+        
+        .log-entry.alert {
+            border-left-color: #e74c3c;
+            background: #ffeaea;
+        }
+        
+        .log-entry.success {
+            border-left-color: #27ae60;
+            background: #eafaf1;
+        }
+        
+        .log-entry.info {
+            border-left-color: #3498db;
+            background: #eaf4fd;
+        }
+        
+        .log-entry.error {
+            border-left-color: #e67e22;
+            background: #fef5e7;
+        }
+        
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin: 20px 0;
+            flex-wrap: wrap;
+        }
+        
+        button {
+            padding: 12px 25px;
+            border: none;
+            border-radius: 8px;
+            background: #3498db;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 14px;
+            min-width: 120px;
+        }
+        
+        button:hover {
+            background: #2980b9;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(52, 152, 219, 0.3);
+        }
+        
+        button:active {
+            transform: translateY(0);
+        }
+        
+        .btn-success {
+            background: #27ae60;
+        }
+        
+        .btn-success:hover {
+            background: #219a52;
+        }
+        
+        .btn-warning {
+            background: #f39c12;
+        }
+        
+        .btn-warning:hover {
+            background: #e67e22;
+        }
+        
+        .btn-danger {
+            background: #e74c3c;
+        }
+        
+        .btn-danger:hover {
+            background: #c0392b;
+        }
+        
+        .server-info {
+            text-align: center;
+            margin-top: 20px;
+            padding: 15px;
+            background: rgba(0, 0, 0, 0.05);
+            border-radius: 10px;
+            font-size: 13px;
+            color: #6c757d;
+        }
+        
+        .connection-status {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            margin: 15px 0;
+            padding: 10px;
+            border-radius: 8px;
+            font-weight: bold;
+        }
+        
+        .ws-connected {
+            background: rgba(39, 174, 96, 0.1);
+            color: #27ae60;
+            border: 1px solid rgba(39, 174, 96, 0.3);
+        }
+        
+        .ws-disconnected {
+            background: rgba(231, 76, 60, 0.1);
+            color: #e74c3c;
+            border: 1px solid rgba(231, 76, 60, 0.3);
+        }
+        
+        @media (max-width: 768px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+            
+            .activity-log {
+                grid-column: span 1;
+            }
+            
+            .status-bar {
+                flex-direction: column;
+            }
+        }
+        
+        .loading {
+            opacity: 0.6;
+        }
+        
+        .spin {
+            animation: spin 1s linear infinite;
+        }
+        
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        
+        /* Notification Styles */
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: white;
+            border-radius: 8px;
+            padding: 15px 20px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            min-width: 300px;
+            border-left: 4px solid #ddd;
+            animation: slideIn 0.3s ease-out;
+        }
+        
+        .notification.success {
+            border-left-color: #27ae60;
+            background: #eafaf1;
+            color: #27ae60;
+        }
+        
+        .notification.alert {
+            border-left-color: #e74c3c;
+            background: #ffeaea;
+            color: #e74c3c;
+        }
+        
+        .notification.info {
+            border-left-color: #3498db;
+            background: #eaf4fd;
+            color: #3498db;
+        }
+        
+        .notification button {
+            background: none;
+            border: none;
+            font-size: 18px;
+            cursor: pointer;
+            margin-left: 10px;
+            opacity: 0.6;
+        }
+        
+        .notification button:hover {
+            opacity: 1;
+        }
+        
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+        
+        /* Simplified Motion Styles - No Animations */
+        .simple-status {
+            text-align: center;
+            margin: 10px 0;
+        }
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        @keyframes colorShift {
+            0% { background: linear-gradient(135deg, #ff9800, #ff5722); }
+            33% { background: linear-gradient(135deg, #4caf50, #2e7d32); }
+            66% { background: linear-gradient(135deg, #2196f3, #1976d2); }
+            100% { background: linear-gradient(135deg, #ff9800, #ff5722); }
+        }
+        
+        @keyframes breathe {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+        
+        @keyframes alertPulse {
+            0%, 100% { 
+                transform: scale(1); 
+                box-shadow: 0 4px 15px rgba(244, 67, 54, 0.3);
+            }
+            50% { 
+                transform: scale(1.1); 
+                box-shadow: 0 6px 25px rgba(244, 67, 54, 0.6);
+            }
+        }
+        
+        .motion-waves {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            opacity: 0.2;
+        }
+        
+        .wave {
+            position: absolute;
+            border-radius: 50%;
+            border: 2px solid #4caf50;
+            animation: ripple 2s infinite;
+        }
+        
+        .wave:nth-child(1) { animation-delay: 0s; }
+        .wave:nth-child(2) { animation-delay: 0.5s; }
+        .wave:nth-child(3) { animation-delay: 1s; }
+        
+        @keyframes ripple {
+            0% {
+                width: 20px;
+                height: 20px;
+                top: 50%;
+                left: 50%;
+                margin-top: -10px;
+                margin-left: -10px;
+                opacity: 1;
+            }
+            100% {
+                width: 60px;
+                height: 60px;
+                top: 50%;
+                left: 50%;
+                margin-top: -30px;
+                margin-left: -30px;
+                opacity: 0;
+            }
+        }
+        
+        .motion-status-text {
+            position: absolute;
+            bottom: 5px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 11px;
+            color: #666;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>� Child Safety Monitor</h1>
+            <p class="subtitle">Real-time tracking with Motion Detection & Range Monitoring</p>
+        </header>
+        
+        <div class="status-bar">
+            <div class="status-item">
+                <div class="status-indicator" id="backend-status"></div>
+                <span>Backend: <span id="backend-text">Connecting...</span></span>
+            </div>
+            <div class="status-item">
+                <div class="status-indicator" id="websocket-status"></div>
+                <span>WebSocket: <span id="ws-text">Connecting...</span></span>
+            </div>
+            <div class="status-item">
+                <div class="status-indicator" id="esp32-status"></div>
+                <span>ESP32: <span id="esp32-text">Unknown</span></span>
+            </div>
+            <div class="status-item">
+                <div class="status-indicator" id="telegram-status"></div>
+                <span>Telegram: <span id="telegram-text">Ready</span></span>
+            </div>
+        </div>
+        
+        <div class="main-content">
+            <!-- Motion Detection Card - First Priority -->
+            <div class="card">
+                <div class="card-title">
+                    <span>� Child Motion Monitor</span>
+                    <span id="motion-icon">⚪</span>
+                </div>
+                
+                <div class="device-status" id="motion-status">
+                    📡 WAITING FOR DATA...
+                </div>
+                
+                <div class="info-text">
+                    <strong>Movement Status:</strong> <span id="movement-state">Unknown</span><br>
+                    <strong>Last Detection:</strong> <span id="last-movement">--</span><br>
+                    <strong>Alert Status:</strong> <span id="movement-alert">Normal</span>
+                </div>
+            </div>
+            
+            <!-- Network Cards -->
+            <div class="card">
+                <div class="card-title">
+                    <span>📶 WiFi Connection</span>
+                    <span id="wifi-icon">📡</span>
+                </div>
+                <div class="device-status" id="wifi-status">
+                    📶 WAITING...
+                </div>
+                <div class="info-text">
+                    <strong>ESP32 IP:</strong> <span id="wifi-ip">---.---.---.---</span><br>
+                    <strong>Status:</strong> <span id="wifi-connection-status">Disconnected</span>
+                </div>
+            </div>
+            
+            <div class="card">
+                <div class="card-title">
+                    <span>📱 Child Proximity Sensor</span>
+                    <span id="bt-icon">🔵</span>
+                </div>
+                <div class="device-status" id="bluetooth-status">
+                    📱 MONITORING...
+                </div>
+                <div class="info-text">
+                    <strong>Range Status:</strong> <span id="bluetooth-range-status">Unknown</span><br>
+                    <strong>Last Check:</strong> <span id="bt-time">Never</span>
+                </div>
+            </div>
+            
+            <div class="card">
+                <div class="card-title">
+                    <span>🆘 Emergency Buzzer</span>
+                    <span id="button-icon">🔴</span>
+                </div>
+                <div class="device-status" id="button-status">
+                    🔕 INACTIVE
+                </div>
+                <div class="info-text">
+                    <strong>Last Activation:</strong> <span id="last-press">Never</span>
+                </div>
+            </div>
+            
+            <div class="card">
+                <div class="card-title">
+                    <span>🚨 Alert Status</span>
+                    <span id="alert-icon">⚠️</span>
+                </div>
+                <div class="device-status" id="alert-status">
+                    CLEAR
+                </div>
+                <div class="info-text">
+                    Type: <span id="alert-type">None</span><br>
+                    Duration: <span id="alert-duration">00:00</span>
+                </div>
+            </div>
+            
+            <div class="card activity-log">
+                <div class="card-title">
+                    <span>📋 Activity Log</span>
+                    <button onclick="clearLog()" style="padding: 5px 10px; font-size: 12px;">Clear</button>
+                </div>
+                <div class="log-container" id="log-container">
+                    <div class="log-entry info">
+                        <span class="timestamp">[--:--:--]</span>
+                        <span class="message">🔄 Connecting to backend server...</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="controls">
+            <button onclick="refreshStatus()" class="btn-success">🔄 Refresh Status</button>
+            <button onclick="testTelegram()" class="btn-warning">📱 Test Telegram</button>
+            <button onclick="clearAlert()" class="btn-danger">🛑 Clear Alert</button>
+            <button onclick="viewBackendLogs()" style="background: #8e44ad;">📊 Backend Logs</button>
+        </div>
+        
+        <div class="controls" style="margin-top: 10px; padding: 10px; background: #2c3e50; border-radius: 8px;">
+            <h4 style="color: #ecf0f1; margin: 0 0 10px 0;">🧪 Debug & Test Tools</h4>
+            <button onclick="testWebSocketConnection()" style="background: #3498db;">🔌 Test WebSocket</button>
+            <button onclick="testEmergencyButton()" style="background: #e74c3c;">🆘 Test Emergency</button>
+            <button onclick="testMotionAlert()" style="background: #f39c12;">🎯 Test Motion</button>
+            <button onclick="checkConnectionStatus()" style="background: #27ae60;">📊 Check Status</button>
+        </div>
+        
+        <div class="server-info">
+            <strong>🏠 Backend Server:</strong> localhost:8000 | 
+            <strong>🔌 WebSocket:</strong> localhost:8081 | 
+            <strong>📱 Telegram Bot:</strong> Active | 
+            <strong>⚡ Real-time Updates:</strong> <span id="realtime-status">Enabled</span>
+        </div>
+    </div>
+
+    <script>
+        // Configuration
+        const BACKEND_URL = 'http://localhost:8000';
+        const WEBSOCKET_URL = 'ws://localhost:8081';
+        
+        // WebSocket connection
+        let ws = null;
+        let isConnected = false;
+        let reconnectAttempts = 0;
+        const maxReconnectAttempts = 5;
+        
+        // DOM elements
+        const elements = {
+            wifiStatus: document.getElementById('wifi-status'),
+            wifiIp: document.getElementById('wifi-ip'),
+            wifiTime: document.getElementById('wifi-time'),
+            bluetoothStatus: document.getElementById('bluetooth-status'),
+            btTime: document.getElementById('bt-time'),
+            buttonStatus: document.getElementById('button-status'),
+            lastPress: document.getElementById('last-press'),
+            alertStatus: document.getElementById('alert-status'),
+            alertType: document.getElementById('alert-type'),
+            alertDuration: document.getElementById('alert-duration'),
+            motionStatus: document.getElementById('motion-status'),
+            lastMovement: document.getElementById('last-movement'),
+            movementState: document.getElementById('movement-state'),
+            logContainer: document.getElementById('log-container'),
+            backendStatus: document.getElementById('backend-status'),
+            backendText: document.getElementById('backend-text'),
+            websocketStatus: document.getElementById('websocket-status'),
+            wsText: document.getElementById('ws-text'),
+            esp32Status: document.getElementById('esp32-status'),
+            esp32Text: document.getElementById('esp32-text'),
+            telegramStatus: document.getElementById('telegram-status'),
+            telegramText: document.getElementById('telegram-text')
+        };
+        
+                }
+        
+        // Demo function to test motion states (for development)
+        function demoMotionStates() {
+            console.log('🎮 Starting motion demo...');
+            let step = 0;
+            const demoStates = [
+                { isMoving: false, noMovementAlert: false, lastMovement: new Date().toISOString() }, // Still
+                { isMoving: true, noMovementAlert: false, lastMovement: new Date().toISOString() },  // Moving
+                { isMoving: false, noMovementAlert: true, lastMovement: new Date().toISOString() }   // Alert
+            ];
+            
+            const interval = setInterval(() => {
+                updateMotionStatus(demoStates[step]);
+                addLog(`🎭 Demo: ${step === 0 ? 'Child resting' : step === 1 ? 'Child playing' : 'Motion alert!'}`, 'info');
+                step = (step + 1) % demoStates.length;
+                
+                if (step === 0) {
+                    clearInterval(interval);
+                    addLog('🎮 Motion demo completed', 'success');
+                }
+            }, 3000);
+        }
+        
+        // Initialize application
+        function init() {
+            addLog('🚀 Frontend application starting...', 'info');
+            
+            // Test network connectivity first
+            testNetworkConnection()
+                .then(isWorking => {
+                    if (isWorking) {
+                        addLog('✅ Backend server detected', 'success');
+                        connectWebSocket();
+                        refreshStatus();
+                        startPolling(); // Start polling as fallback
+                    } else {
+                        addLog('❌ Backend not available - VS Code browser restrictions detected', 'warning');
+                        showDemoData();
+                    }
+                })
+                .catch(() => {
+                    addLog('❌ Network test failed - showing demo data', 'warning');
+                    showDemoData();
+                });
+            
+            // Check backend connection every 30 seconds
+            setInterval(checkBackendConnection, 30000);
+        }
+        
+        // Test network connectivity
+        function testNetworkConnection() {
+            return fetch('/api/status', {
+                method: 'GET',
+                signal: AbortSignal.timeout(3000)
+            })
+            .then(response => {
+                if (response.ok) {
+                    addLog('🔗 Network test successful', 'success');
+                    return true;
+                }
+                return false;
+            })
+            .catch(error => {
+                addLog(`🚫 Network test failed: ${error.message}`, 'error');
+                return false;
+            });
+        }
+        
+        // Show demo data when network is unavailable
+        function showDemoData() {
+            addLog('🎭 Network restrictions detected - showing demo status', 'warning');
+            addLog('💡 For full functionality, use Chrome/Firefox at http://localhost:8000', 'info');
+            
+            // Update status cards with demo data
+            document.getElementById('motion-status').textContent = 'DEMO MODE';
+            document.getElementById('motion-status').className = 'status demo';
+            document.getElementById('motion-card').style.borderLeft = '5px solid #ff9800';
+            
+            document.getElementById('wifi-status').textContent = 'DEMO';
+            document.getElementById('wifi-status').className = 'status demo';
+            
+            document.getElementById('bluetooth-status').textContent = 'DEMO';
+            document.getElementById('bluetooth-status').className = 'status demo';
+            
+            document.getElementById('emergency-status').textContent = 'DEMO MODE';
+            document.getElementById('emergency-status').className = 'status demo';
+            
+            // Add demo notice
+            const demoNotice = document.createElement('div');
+            demoNotice.innerHTML = `
+                <div style="background: #fff3cd; border: 1px solid #ffeaa7; padding: 15px; margin: 15px; border-radius: 8px; text-align: center;">
+                    <h4 style="margin: 0 0 10px 0; color: #856404;">🎭 Demo Mode Active</h4>
+                    <p style="margin: 0; color: #856404;">
+                        VS Code browser has network restrictions.<br>
+                        <strong>For real ESP32 data:</strong> Open in Chrome/Firefox → <code>http://localhost:8000</code>
+                    </p>
+                </div>
+            `;
+            
+            const dashboard = document.querySelector('.dashboard');
+            dashboard.insertBefore(demoNotice, dashboard.firstChild);
+        }
+        
+        // Polling mechanism as fallback for WebSocket
+        let pollingInterval = null;
+        let lastPolledState = null;
+        
+        function startPolling() {
+            addLog('🔄 Starting HTTP polling for real-time updates...', 'info');
+            
+            // Clear existing polling
+            if (pollingInterval) {
+                clearInterval(pollingInterval);
+            }
+            
+            // Poll every 2 seconds
+            pollingInterval = setInterval(async () => {
+                try {
+                    console.log('🔄 Polling backend for status...');
+                    const response = await fetch('http://localhost:8000/api/status');
+                    const result = await response.json();
+                    
+                    if (result.success) {
+                        // Check if state has changed
+                        const currentStateStr = JSON.stringify(result.data);
+                        if (lastPolledState !== currentStateStr) {
+                            lastPolledState = currentStateStr;
+                            
+                            // Update frontend with new state
+                            updateSystemState(result.data);
+                            addLog('📊 System state updated via polling', 'success');
+                            
+                            // Check for specific alerts
+                            if (result.data.button && result.data.button.pressed) {
+                                showNotification('🆘 Child Emergency Button Pressed!', 'alert');
+                            }
+                            
+                            if (result.data.motion && result.data.motion.noMovementAlert) {
+                                showNotification('🚨 Child Motion Alert: No movement for 30+ seconds!', 'alert');
+                            }
+                            
+                            if (result.data.alert && result.data.alert.active) {
+                                updateAlertStatus(result.data.alert);
+                            }
+                            
+                            console.log('📊 State updated via polling:', result.data);
+                        } else {
+                            console.log('📊 No state changes detected');
+                        }
+                    } else {
+                        console.error('❌ Backend returned error:', result);
+                    }
+                } catch (error) {
+                    console.error('❌ Polling error:', error);
+                    addLog(`❌ Polling error: ${error.message}`, 'error');
+                }
+            }, 3000); // Poll every 3 seconds for better visibility
+        }
+        
+        function stopPolling() {
+            if (pollingInterval) {
+                clearInterval(pollingInterval);
+                pollingInterval = null;
+                addLog('🛑 HTTP polling stopped', 'info');
+            }
+        }
+        
+        // Connect to WebSocket
+        function connectWebSocket() {
+            try {
+                console.log('🔗 Attempting WebSocket connection to:', WEBSOCKET_URL);
+                addLog('🔗 Connecting to WebSocket...', 'info');
+                ws = new WebSocket(WEBSOCKET_URL);
+                
+                ws.onopen = function(event) {
+                    console.log('WebSocket connected');
+                    isConnected = true;
+                    reconnectAttempts = 0;
+                    
+                    elements.websocketStatus.className = 'status-indicator active';
+                    elements.wsText.textContent = 'Connected';
+                    
+                    addLog('🔌 WebSocket connected to backend', 'success');
+                    addLog('🛑 Stopping HTTP polling (WebSocket active)', 'info');
+                    stopPolling(); // Stop polling when WebSocket connects
+                };
+                
+                ws.onmessage = function(event) {
+                    try {
+                        const data = JSON.parse(event.data);
+                        handleWebSocketMessage(data);
+                    } catch (error) {
+                        console.error('WebSocket message parsing error:', error);
+                    }
+                };
+                
+                ws.onclose = function(event) {
+                    console.log('WebSocket disconnected');
+                    isConnected = false;
+                    
+                    elements.websocketStatus.className = 'status-indicator inactive';
+                    elements.wsText.textContent = 'Disconnected';
+                    
+                    addLog('❌ WebSocket disconnected', 'error');
+                    addLog('🔄 Resuming HTTP polling...', 'info');
+                    startPolling(); // Resume polling when WebSocket disconnects
+                    
+                    // Auto-reconnect
+                    if (reconnectAttempts < maxReconnectAttempts) {
+                        reconnectAttempts++;
+                        setTimeout(() => {
+                            addLog(`🔄 Reconnecting... (${reconnectAttempts}/${maxReconnectAttempts})`, 'info');
+                            connectWebSocket();
+                        }, 3000);
+                    }
+                };
+                
+                ws.onerror = function(error) {
+                    console.error('WebSocket error:', error);
+                    console.error('WebSocket error details:', {
+                        readyState: ws ? ws.readyState : 'N/A',
+                        url: WEBSOCKET_URL,
+                        error: error
+                    });
+                    elements.websocketStatus.className = 'status-indicator inactive';
+                    elements.wsText.textContent = 'Error';
+                    addLog(`❌ WebSocket connection error: ${error.message || 'Connection failed'}`, 'error');
+                };
+                
+            } catch (error) {
+                console.error('WebSocket connection failed:', error);
+                elements.websocketStatus.className = 'status-indicator inactive';
+                elements.wsText.textContent = 'Failed';
+                addLog('❌ Failed to connect WebSocket', 'error');
+            }
+        }
+        
+        // Handle WebSocket messages
+        function handleWebSocketMessage(data) {
+            console.log('📨 WebSocket message received:', data);
+            
+            switch (data.type) {
+                case 'state_update':
+                    updateSystemState(data.data);
+                    addLog('🔄 System state updated', 'info');
+                    break;
+                    
+                case 'wifi_update':
+                    updateWiFiStatus(data.data);
+                    break;
+                    
+                case 'bluetooth_connected':
+                    updateBluetoothStatus(data.data, true);
+                    // Real-time notification
+                    showNotification('📱 Bluetooth Connected!', 'success');
+                    break;
+                    
+                case 'bluetooth_disconnected':
+                    updateBluetoothStatus(data.data.bluetooth, false);
+                    updateAlertStatus(data.data.alert);
+                    // Real-time security alert
+                    showNotification('🚨 Security Alert: Bluetooth Disconnected!', 'alert');
+                    break;
+                    
+                case 'emergency_button':
+                    updateButtonStatus(data.data.button);
+                    updateAlertStatus(data.data.alert);
+                    showNotification('🆘 Child Emergency Button Pressed!', 'alert');
+                    break;
+                    
+                case 'motion_update':
+                    updateMotionStatus(data.data);
+                    if (data.data.noMovementAlert) {
+                        showNotification('🚨 Child Motion Alert: No movement for 30+ seconds!', 'alert');
+                    }
+                    break;
+                    
+                case 'alert_cleared':
+                    updateSystemState(data.data);
+                    showNotification('✅ Alert Cleared', 'success');
+                    break;
+                    
+                case 'heartbeat_received':
+                    // Update WiFi and Bluetooth status from heartbeat
+                    if (data.data.wifi) {
+                        updateWiFiStatus(data.data.wifi);
+                    }
+                    if (data.data.bluetooth !== undefined) {
+                        updateBluetoothStatus(data.data.bluetooth, data.data.bluetooth.connected);
+                    }
+                    
+                    // Update ESP32 status indicator
+                    elements.esp32Status.className = 'status-indicator active';
+                    elements.esp32Text.textContent = 'Online';
+                    
+                    console.log('💓 Heartbeat received from ESP32');
+                    break;
+                    
+                case 'activity_log':
+                    addLogFromBackend(data.data);
+                    break;
+                    
+                default:
+                    console.log('❓ Unknown message type:', data.type);
+            }
+        }
+        
+        // Update system state
+        function updateSystemState(state) {
+            console.log('Updating system state:', state);
+            
+            // Update WiFi
+            if (state.wifi) {
+                updateWiFiStatus(state.wifi);
+            }
+            
+            // Update Bluetooth
+            if (state.bluetooth) {
+                updateBluetoothStatus(state.bluetooth, state.bluetooth.connected);
+            }
+            
+            // Update Button
+            if (state.button) {
+                updateButtonStatus(state.button);
+            }
+            
+            // Update Alert
+            if (state.alert) {
+                updateAlertStatus(state.alert);
+            }
+            
+            // Update ESP32 status
+            if (state.lastHeartbeat) {
+                const heartbeatTime = new Date(state.lastHeartbeat);
+                const now = new Date();
+                const timeDiff = now - heartbeatTime;
+                
+                if (timeDiff < 60000) { // Less than 1 minute
+                    elements.esp32Status.className = 'status-indicator active';
+                    elements.esp32Text.textContent = 'Online';
+                } else {
+                    elements.esp32Status.className = 'status-indicator warning';
+                    elements.esp32Text.textContent = 'Offline';
+                }
+            }
+        }
+        
+        // Update WiFi status
+        function updateWiFiStatus(wifi) {
+            const wifiIcon = document.getElementById('wifi-icon');
+            const wifiStatus = document.getElementById('wifi-status');
+            const wifiIp = document.getElementById('wifi-ip');
+            const wifiConnectionStatus = document.getElementById('wifi-connection-status');
+            
+            if (wifi.connected) {
+                wifiStatus.textContent = '📶 CONNECTED';
+                wifiStatus.className = 'device-status connected';
+                wifiIp.textContent = wifi.ip || 'Getting IP...';
+                wifiConnectionStatus.textContent = 'Connected';
+                wifiIcon.textContent = '📶';
+                
+                addLog(`✅ ESP32 WiFi Connected - IP: ${wifi.ip}`, 'success');
+            } else {
+                wifiStatus.textContent = '📶 DISCONNECTED';
+                wifiStatus.className = 'device-status disconnected';
+                wifiIp.textContent = '---.---.---.---';
+                wifiConnectionStatus.textContent = 'Disconnected';
+                wifiIcon.textContent = '📵';
+                
+                addLog('❌ ESP32 WiFi Disconnected', 'error');
+            }
+        }
+        
+        // Update Bluetooth status  
+        function updateBluetoothStatus(bluetooth, connected) {
+            const btIcon = document.getElementById('bt-icon');
+            const bluetoothStatus = document.getElementById('bluetooth-status');
+            const bluetoothRangeStatus = document.getElementById('bluetooth-range-status');
+            const btTime = document.getElementById('bt-time');
+            
+            if (connected) {
+                bluetoothStatus.textContent = '📱 CHILD IN RANGE';
+                bluetoothStatus.className = 'device-status connected';
+                bluetoothRangeStatus.textContent = 'Child Inside Range';
+                btIcon.textContent = '🟢';
+                
+                addLog('📱 Child is within monitoring range', 'success');
+            } else {
+                bluetoothStatus.textContent = '📱 OUT OF RANGE!';
+                bluetoothStatus.className = 'device-status alert-active';
+                bluetoothRangeStatus.textContent = 'Child Out of Range';
+                btIcon.textContent = '🔴';
+                
+                addLog('🚨 ALERT: Child has gone out of monitoring range!', 'alert');
+            }
+            
+            if (bluetooth.lastUpdate) {
+                btTime.textContent = new Date(bluetooth.lastUpdate).toLocaleTimeString();
+            }
+        }
+        
+        // Update Button status
+        function updateButtonStatus(button) {
+            const buttonStatus = document.getElementById('button-status');
+            const buttonIcon = document.getElementById('button-icon');
+            const lastPress = document.getElementById('last-press');
+            
+            if (button.pressed) {
+                buttonStatus.textContent = '🔊 BUZZER ACTIVE!';
+                buttonStatus.className = 'device-status alert-active';
+                buttonIcon.textContent = '🔴';
+                
+                addLog('🆘 EMERGENCY: Child buzzer button activated!', 'alert');
+                
+                if (button.lastPress) {
+                    lastPress.textContent = new Date(button.lastPress).toLocaleTimeString();
+                }
+            } else {
+                buttonStatus.textContent = '🔕 INACTIVE';
+                buttonStatus.className = 'device-status connected';
+                buttonIcon.textContent = '🟢';
+            }
+        }
+        
+        // Update Motion Detection status
+        function updateMotionStatus(motion) {
+            const motionIcon = document.getElementById('motion-icon');
+            const movementState = document.getElementById('movement-state');
+            const movementAlert = document.getElementById('movement-alert');
+            const motionStatus = document.getElementById('motion-status');
+            const lastMovement = document.getElementById('last-movement');
+            
+            // Update based on ESP32 data
+            if (motion.noMovementAlert) {
+                // NO MOVEMENT ALERT - 60+ seconds
+                motionStatus.textContent = '🚨 CHILD NO MOVEMENT!';
+                motionStatus.className = 'device-status alert-active';
+                movementState.textContent = 'NO MOVEMENT DETECTED';
+                movementAlert.textContent = 'ALERT - Check Child!';
+                motionIcon.textContent = '�';
+                
+                console.log('🚨 ALERT: Child no movement for 60+ seconds!');
+                
+            } else if (motion.isMoving) {
+                // CHILD IS MOVING
+                motionStatus.textContent = '✅ CHILD MOVING';
+                motionStatus.className = 'device-status connected';
+                movementState.textContent = 'ACTIVE';
+                movementAlert.textContent = 'Normal';
+                motionIcon.textContent = '🟢';
+                
+                console.log('✅ Child movement detected!');
+                
+            } else {
+                // CHILD IS STILL (but normal)
+                motionStatus.textContent = '⚪ CHILD STILL';
+                motionStatus.className = 'device-status warning';
+                movementState.textContent = 'STILL';
+                movementAlert.textContent = 'Normal';
+                motionIcon.textContent = '🟡';
+                
+                console.log('⚪ Child is still (normal)');
+            }
+            
+            // Update last movement time
+            if (motion.lastMovement) {
+                lastMovement.textContent = new Date(motion.lastMovement).toLocaleTimeString();
+            } else {
+                lastMovement.textContent = 'Unknown';
+            }
+        }
+                
+                // Visual: Still/Resting state
+                childAvatar.className = 'child-avatar child-still';
+                childAvatar.textContent = '😴';
+                motionWaves.style.display = 'none';
+                motionVisualText.textContent = 'Child is resting quietly';
+                motionVisualText.style.color = '#ff9800';
+            }
+            
+            if (motion.lastMovement) {
+                elements.lastMovement.textContent = formatTime(motion.lastMovement);
+            }
+        }
+        
+        // Update Alert status
+        function updateAlertStatus(alert) {
+            if (alert.active) {
+                elements.alertStatus.textContent = 'ACTIVE';
+                elements.alertStatus.className = 'device-status alert-active';
+                elements.alertType.textContent = alert.type ? alert.type.toUpperCase() : 'UNKNOWN';
+                
+                // Start countdown timer
+                if (alert.startTime) {
+                    startAlertTimer(alert.startTime);
+                }
+            } else {
+                elements.alertStatus.textContent = 'CLEAR';
+                elements.alertStatus.className = 'device-status connected';
+                elements.alertType.textContent = 'None';
+                elements.alertDuration.textContent = '00:00';
+            }
+        }
+        
+        // Start alert timer
+        function startAlertTimer(startTime) {
+            const start = new Date(startTime);
+            
+            const timer = setInterval(() => {
+                const now = new Date();
+                const elapsed = Math.floor((now - start) / 1000);
+                const minutes = Math.floor(elapsed / 60);
+                const seconds = elapsed % 60;
+                
+                elements.alertDuration.textContent = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+                
+                // Stop timer after 15 minutes (900 seconds)
+                if (elapsed >= 900) {
+                    clearInterval(timer);
+                }
+            }, 1000);
+        }
+        
+        // Add log entry from backend
+        function addLogFromBackend(logData) {
+            addLog(logData.message, logData.type, logData.timestamp);
+        }
+        
+        // Add log entry
+        function addLog(message, type = 'info', timestamp = null) {
+            const logEntry = document.createElement('div');
+            logEntry.className = `log-entry ${type}`;
+            
+            const time = timestamp ? new Date(timestamp).toLocaleTimeString() : new Date().toLocaleTimeString();
+            
+            logEntry.innerHTML = `
+                <span class="timestamp">[${time}]</span>
+                <span class="message">${message}</span>
+            `;
+            
+            elements.logContainer.appendChild(logEntry);
+            elements.logContainer.scrollTop = elements.logContainer.scrollHeight;
+            
+            // Keep only last 50 entries
+            while (elements.logContainer.children.length > 50) {
+                elements.logContainer.removeChild(elements.logContainer.firstChild);
+            }
+        }
+        
+        // API calls
+        async function makeAPICall(endpoint, method = 'GET', data = null) {
+            try {
+                const options = {
+                    method,
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                };
+                
+                if (data) {
+                    options.body = JSON.stringify(data);
+                }
+                
+                const response = await fetch(`${BACKEND_URL}${endpoint}`, options);
+                const result = await response.json();
+                
+                elements.backendStatus.className = 'status-indicator active';
+                elements.backendText.textContent = 'Connected';
+                
+                return result;
+            } catch (error) {
+                console.error('API call failed:', error);
+                elements.backendStatus.className = 'status-indicator inactive';
+                elements.backendText.textContent = 'Disconnected';
+                addLog('❌ Backend API call failed', 'error');
+                throw error;
+            }
+        }
+        
+        // Refresh status
+        async function refreshStatus() {
+            try {
+                addLog('🔄 Refreshing system status...', 'info');
+                const response = await makeAPICall('/api/status');
+                
+                if (response.success) {
+                    updateSystemState(response.data);
+                    addLog('✅ Status refreshed successfully', 'success');
+                } else {
+                    addLog('❌ Failed to refresh status', 'error');
+                }
+            } catch (error) {
+                addLog('❌ Failed to connect to backend', 'error');
+            }
+        }
+        
+        // Test Telegram
+        async function testTelegram() {
+            try {
+                addLog('📱 Testing Telegram connection...', 'info');
+                const response = await makeAPICall('/api/test-telegram', 'POST', {
+                    message: '🧪 Test message from Frontend Dashboard'
+                });
+                
+                if (response.success) {
+                    addLog('✅ Telegram test successful', 'success');
+                    elements.telegramStatus.className = 'status-indicator active';
+                    elements.telegramText.textContent = 'Active';
+                } else {
+                    addLog('❌ Telegram test failed', 'error');
+                    elements.telegramStatus.className = 'status-indicator inactive';
+                    elements.telegramText.textContent = 'Failed';
+                }
+            } catch (error) {
+                addLog('❌ Telegram test error', 'error');
+            }
+        }
+        
+        // Clear alert
+        async function clearAlert() {
+            try {
+                addLog('🛑 Clearing active alerts...', 'info');
+                const response = await makeAPICall('/api/clear-alert', 'POST');
+                
+                if (response.success) {
+                    addLog('✅ Alert cleared successfully', 'success');
+                } else {
+                    addLog('❌ Failed to clear alert', 'error');
+                }
+            } catch (error) {
+                addLog('❌ Clear alert error', 'error');
+            }
+        }
+        
+        // Check backend connection
+        async function checkBackendConnection() {
+            try {
+                await makeAPICall('/api/status');
+            } catch (error) {
+                // Error handling is done in makeAPICall
+            }
+        }
+        
+        // Clear log
+        function clearLog() {
+            elements.logContainer.innerHTML = '';
+            addLog('🧹 Activity log cleared', 'info');
+        }
+        
+        // View backend logs (placeholder)
+        function viewBackendLogs() {
+            addLog('📊 Backend logs would open in a new window', 'info');
+            // You can implement this to show backend server logs
+        }
+        
+        // Show notification
+        function showNotification(message, type) {
+            // Create notification element
+            const notification = document.createElement('div');
+            notification.className = `notification ${type}`;
+            notification.innerHTML = `
+                <span>${message}</span>
+                <button onclick="this.parentElement.remove()">×</button>
+            `;
+            
+            // Add to page
+            document.body.appendChild(notification);
+            
+            // Auto remove after 5 seconds
+            setTimeout(() => {
+                if (notification.parentElement) {
+                    notification.remove();
+                }
+            }, 5000);
+        }
+        
+        // Format time
+        function formatTime(timestamp) {
+            return new Date(timestamp).toLocaleTimeString();
+        }
+        
+        // Initialize when page loads
+        document.addEventListener('DOMContentLoaded', init);
+        
+        // Handle page visibility change
+        document.addEventListener('visibilitychange', function() {
+            if (!document.hidden && !isConnected) {
+                connectWebSocket();
+            }
+        });
+        
+        // Demo function to test motion states (for development)
+        function demoMotionStates() {
+            console.log('🎮 Starting motion demo...');
+            let step = 0;
+            const demoStates = [
+                { isMoving: false, noMovementAlert: false, lastMovement: new Date().toISOString() }, // Still
+                { isMoving: true, noMovementAlert: false, lastMovement: new Date().toISOString() },  // Moving
+                { isMoving: false, noMovementAlert: true, lastMovement: new Date().toISOString() }   // Alert
+            ];
+            
+            const interval = setInterval(() => {
+                updateMotionStatus(demoStates[step]);
+                addLog(`🎭 Demo: ${step === 0 ? 'Child resting' : step === 1 ? 'Child playing' : 'Motion alert!'}`, 'info');
+                step = (step + 1) % demoStates.length;
+                
+                if (step === 0) {
+                    clearInterval(interval);
+                    addLog('🎮 Motion demo completed', 'success');
+                }
+            }, 3000);
+        }
+        
+        // Demo function to test all connection states
+        function demoConnectionStates() {
+            console.log('🔗 Testing all connection states...');
+            
+            // Step 1: Show WiFi connecting
+            addLog('🔄 WiFi connecting...', 'info');
+            updateWiFiStatus({ connected: false, ip: null, lastUpdate: new Date().toISOString() });
+            
+            setTimeout(() => {
+                // Step 2: WiFi connected
+                addLog('✅ WiFi connected successfully!', 'success');
+                updateWiFiStatus({ connected: true, ip: '10.56.227.227', lastUpdate: new Date().toISOString() });
+                
+                setTimeout(() => {
+                    // Step 3: Bluetooth connecting
+                    addLog('🔄 Child proximity sensor connecting...', 'info');
+                    updateBluetoothStatus({ lastUpdate: new Date().toISOString() }, false);
+                    
+                    setTimeout(() => {
+                        // Step 4: Bluetooth connected
+                        addLog('✅ Child is within monitoring range!', 'success');
+                        updateBluetoothStatus({ lastUpdate: new Date().toISOString() }, true);
+                        
+                        setTimeout(() => {
+                            // Step 5: All systems active
+                            addLog('🛡️ Child Safety System ACTIVE - All connections established', 'success');
+                        }, 1000);
+                    }, 2000);
+                }, 2000);
+            }, 2000);
+        }
+        
+        // =========== TEST & DEBUG FUNCTIONS ===========
+        
+        // Test WebSocket connection status
+        function testWebSocketConnection() {
+            addLog('🔌 Testing WebSocket connection...', 'info');
+            
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                addLog('✅ WebSocket is CONNECTED', 'success');
+                console.log('WebSocket state:', {
+                    readyState: ws.readyState,
+                    url: ws.url,
+                    protocol: ws.protocol
+                });
+            } else if (ws && ws.readyState === WebSocket.CONNECTING) {
+                addLog('🔄 WebSocket is CONNECTING...', 'info');
+            } else {
+                addLog('❌ WebSocket is DISCONNECTED', 'error');
+                addLog('🔄 Attempting to reconnect...', 'info');
+                
+                // Manual WebSocket test
+                addLog('🧪 Testing direct WebSocket connection...', 'info');
+                try {
+                    const testWs = new WebSocket('ws://localhost:8081');
+                    
+                    testWs.onopen = () => {
+                        addLog('✅ Direct WebSocket test SUCCESSFUL!', 'success');
+                        testWs.close();
+                        connectWebSocket(); // Try to reconnect
+                    };
+                    
+                    testWs.onerror = (error) => {
+                        addLog(`❌ Direct WebSocket test FAILED: ${error.message || 'Connection error'}`, 'error');
+                        console.error('Direct WebSocket test error:', error);
+                    };
+                    
+                    testWs.onclose = () => {
+                        addLog('🔌 Direct WebSocket test closed', 'info');
+                    };
+                    
+                } catch (error) {
+                    addLog(`❌ Direct WebSocket test exception: ${error.message}`, 'error');
+                }
+            }
+        }
+        
+        // Test emergency button API
+        async function testEmergencyButton() {
+            addLog('🆘 Testing emergency button API...', 'info');
+            
+            try {
+                const response = await fetch('http://localhost:8000/api/button', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ pressed: true })
+                });
+                
+                const result = await response.json();
+                if (result.success) {
+                    addLog('✅ Emergency button test successful!', 'success');
+                } else {
+                    addLog('❌ Emergency button test failed', 'error');
+                }
+            } catch (error) {
+                addLog(`❌ Emergency button test error: ${error.message}`, 'error');
+            }
+        }
+        
+        // Test motion detection API
+        async function testMotionAlert() {
+            addLog('🎯 Testing motion detection API...', 'info');
+            
+            try {
+                const response = await fetch('http://localhost:8000/api/motion', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ 
+                        moving: false, 
+                        noMovementAlert: true,
+                        message: 'Test motion alert'
+                    })
+                });
+                
+                const result = await response.json();
+                if (result.success) {
+                    addLog('✅ Motion alert test successful!', 'success');
+                } else {
+                    addLog('❌ Motion alert test failed', 'error');
+                }
+            } catch (error) {
+                addLog(`❌ Motion alert test error: ${error.message}`, 'error');
+            }
+        }
+        
+        // Check all connection statuses
+        function checkConnectionStatus() {
+            addLog('📊 Checking all connection statuses...', 'info');
+            
+            // Check WebSocket
+            const wsStatus = ws ? (ws.readyState === WebSocket.OPEN ? 'CONNECTED' : 'DISCONNECTED') : 'NOT_INITIALIZED';
+            addLog(`🔌 WebSocket: ${wsStatus}`, wsStatus === 'CONNECTED' ? 'success' : 'error');
+            
+            // Check backend server
+            fetch('http://localhost:8000/api/status')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        addLog('✅ Backend server: ONLINE', 'success');
+                        addLog(`📊 System state: ${JSON.stringify(data.data)}`, 'info');
+                    } else {
+                        addLog('❌ Backend server: ERROR', 'error');
+                    }
+                })
+                .catch(error => {
+                    addLog(`❌ Backend server: OFFLINE (${error.message})`, 'error');
+                });
+        }
+        
+        // ==============================================
+        
+        // DEMO FUNCTIONS DISABLED - Using Real ESP32 Data Only
+        /*
+        // Start demo after 3 seconds (remove in production)
+        setTimeout(() => {
+            console.log('🚀 Starting Child Safety System Demo...');
+            addLog('🔌 Initializing Child Safety System...', 'info');
+            
+            // Step 1: Test all connection states first
+            demoConnectionStates();
+            
+            // Step 2: Start motion demo after connections are established
+            setTimeout(() => {
+                addLog('👶 Testing motion detection...', 'info');
+                demoMotionStates();
+            }, 12000); // Wait for connections to complete (8s) + 4s buffer
+            
+        }, 3000);
+        */
+        
+        // Initialize real system without demo
+        setTimeout(() => {
+            addLog('🚀 Child Safety Monitor System Starting...', 'info');
+            addLog('📡 Waiting for ESP32 data...', 'info');
+        }, 1000);
+    </script>
+</body>
+</html>

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Frontend-Backend Connection Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; background: #1a1a1a; color: #fff; }
+        .status { padding: 10px; margin: 10px 0; border-radius: 5px; }
+        .success { background: #4CAF50; }
+        .error { background: #f44336; }
+        .info { background: #2196F3; }
+        button { padding: 10px 20px; margin: 5px; font-size: 16px; cursor: pointer; }
+        #results { margin-top: 20px; }
+    </style>
+</head>
+<body>
+    <h1>🔗 Frontend-Backend Connection Test</h1>
+    
+    <button onclick="testConnection()">🧪 Test Backend Connection</button>
+    <button onclick="testManualAPI()">📡 Test API Manually</button>
+    <button onclick="clearResults()">🗑️ Clear Results</button>
+    
+    <div id="results"></div>
+    
+    <script>
+        function log(message, type = 'info') {
+            const results = document.getElementById('results');
+            const div = document.createElement('div');
+            div.className = `status ${type}`;
+            div.innerHTML = `[${new Date().toLocaleTimeString()}] ${message}`;
+            results.appendChild(div);
+            results.scrollTop = results.scrollHeight;
+            console.log(message);
+        }
+        
+        function clearResults() {
+            document.getElementById('results').innerHTML = '';
+        }
+        
+        async function testConnection() {
+            log('🔄 Testing backend connection...', 'info');
+            
+            try {
+                // Test 1: Basic connection
+                const response = await fetch('http://localhost:8000/api/status', {
+                    method: 'GET',
+                    mode: 'cors'
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    log('✅ Backend connection successful!', 'success');
+                    log(`📊 Response data: ${JSON.stringify(data, null, 2)}`, 'info');
+                    
+                    // Test 2: Check if ESP32 data is present
+                    if (data.data && data.data.wifi) {
+                        log(`📶 WiFi Status: ${data.data.wifi.connected ? 'Connected' : 'Disconnected'}`, 'success');
+                        if (data.data.wifi.ip) {
+                            log(`🌐 ESP32 IP: ${data.data.wifi.ip}`, 'success');
+                        }
+                    }
+                    
+                    if (data.data && data.data.motion) {
+                        log(`🎯 Motion Status: ${data.data.motion.isMoving ? 'Moving' : 'Still'}`, 'info');
+                    }
+                    
+                    if (data.data && data.data.button) {
+                        log(`🆘 Button Status: ${data.data.button.pressed ? 'PRESSED' : 'Normal'}`, data.data.button.pressed ? 'error' : 'info');
+                    }
+                    
+                } else {
+                    log(`❌ Backend responded with error: ${response.status} ${response.statusText}`, 'error');
+                }
+            } catch (error) {
+                log(`❌ Connection failed: ${error.message}`, 'error');
+                log('💡 Possible issues: Backend not running, CORS policy, or port blocked', 'info');
+            }
+        }
+        
+        async function testManualAPI() {
+            log('🧪 Testing manual API calls...', 'info');
+            
+            // Test emergency button
+            try {
+                const response = await fetch('http://localhost:8000/api/button', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ pressed: true }),
+                    mode: 'cors'
+                });
+                
+                const result = await response.json();
+                if (result.success) {
+                    log('✅ Emergency button API test successful!', 'success');
+                } else {
+                    log('❌ Emergency button API test failed', 'error');
+                }
+            } catch (error) {
+                log(`❌ Emergency button test error: ${error.message}`, 'error');
+            }
+        }
+        
+        // Auto-test on page load
+        window.onload = function() {
+            log('🚀 Connection test page loaded', 'info');
+            log('🎯 Testing connection to: http://localhost:8000', 'info');
+            
+            // Automatically test connection after 1 second
+            setTimeout(testConnection, 1000);
+        };
+    </script>
+</body>
+</html>

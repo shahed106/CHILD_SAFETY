@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ESP32 Security System</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #1a2a6c, #b21f1f, #fdbb2d);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            width: 100%;
+            max-width: 900px;
+            background: rgba(255, 255, 255, 0.9);
+            border-radius: 20px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.5);
+            overflow: hidden;
+        }
+        
+        header {
+            background: #1a2a6c;
+            color: white;
+            padding: 20px;
+            text-align: center;
+            position: relative;
+        }
+        
+        h1 {
+            font-size: 28px;
+            margin-bottom: 10px;
+        }
+        
+        .status-bar {
+            display: flex;
+            justify-content: space-between;
+            padding: 15px 20px;
+            background: #2c3e50;
+            color: white;
+        }
+        
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .status-indicator {
+            width: 15px;
+            height: 15px;
+            border-radius: 50%;
+            background: #7f8c8d;
+        }
+        
+        .status-indicator.active {
+            background: #2ecc71;
+        }
+        
+        .status-indicator.inactive {
+            background: #e74c3c;
+        }
+        
+        .main-content {
+            padding: 30px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+        }
+        
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+        
+        .card-title {
+            font-size: 20px;
+            color: #2c3e50;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #eee;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .bluetooth-status, .button-status {
+            font-size: 28px;
+            font-weight: bold;
+            text-align: center;
+            margin: 20px 0;
+            padding: 15px;
+            border-radius: 10px;
+        }
+        
+        .connected {
+            color: #27ae60;
+            background: rgba(39, 174, 96, 0.1);
+        }
+        
+        .disconnected {
+            color: #e74c3c;
+            background: rgba(231, 76, 60, 0.1);
+        }
+        
+        .alert-active {
+            color: #e74c3c;
+            background: rgba(231, 76, 60, 0.1);
+            animation: pulse 1.5s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.6; }
+            100% { opacity: 1; }
+        }
+        
+        .activity-log {
+            grid-column: span 2;
+        }
+        
+        .log-container {
+            height: 200px;
+            overflow-y: auto;
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 15px;
+            font-family: monospace;
+            font-size: 14px;
+        }
+        
+        .log-entry {
+            margin-bottom: 10px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .timestamp {
+            color: #7f8c8d;
+            margin-right: 10px;
+        }
+        
+        .message {
+            color: #2c3e50;
+        }
+        
+        .alert {
+            color: #e74c3c;
+        }
+        
+        .success {
+            color: #27ae60;
+        }
+        
+        .info {
+            color: #3498db;
+        }
+        
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 20px;
+        }
+        
+        button {
+            padding: 12px 25px;
+            border: none;
+            border-radius: 8px;
+            background: #3498db;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        button:hover {
+            background: #2980b9;
+            transform: translateY(-2px);
+        }
+        
+        .emergency {
+            background: #e74c3c;
+        }
+        
+        .emergency:hover {
+            background: #c0392b;
+        }
+        
+        .device-info {
+            text-align: center;
+            margin-top: 20px;
+            color: #7f8c8d;
+            font-size: 14px;
+        }
+        
+        @media (max-width: 768px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+            
+            .activity-log {
+                grid-column: span 1;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>ESP32 Security System</h1>
+            <p>Bluetooth & Button Monitoring</p>
+        </header>
+        
+        <div class="status-bar">
+            <div class="status-item">
+                <div class="status-indicator active" id="wifi-status"></div>
+                <span>WiFi: Connected</span>
+            </div>
+            <div class="status-item">
+                <div class="status-indicator" id="telegram-status"></div>
+                <span>Telegram: Ready</span>
+            </div>
+            <div class="status-item">
+                <div class="status-indicator" id="system-status"></div>
+                <span>System: Active</span>
+            </div>
+        </div>
+        
+        <div class="main-content">
+            <div class="card">
+                <div class="card-title">
+                    <span>Bluetooth Status</span>
+                </div>
+                <div class="bluetooth-status connected" id="bluetooth-status">
+                    CONNECTED
+                </div>
+                <div class="device-info">
+                    Device: ESP32-Security
+                </div>
+            </div>
+            
+            <div class="card">
+                <div class="card-title">
+                    <span>Button Status</span>
+                </div>
+                <div class="button-status" id="button-status">
+                    INACTIVE
+                </div>
+                <div class="device-info">
+                    Last press: <span id="last-press">Never</span>
+                </div>
+            </div>
+            
+            <div class="card activity-log">
+                <div class="card-title">
+                    <span>Activity Log</span>
+                </div>
+                <div class="log-container" id="log-container">
+                    <div class="log-entry">
+                        <span class="timestamp">[12:30:45]</span>
+                        <span class="message success">System initialized</span>
+                    </div>
+                    <div class="log-entry">
+                        <span class="timestamp">[12:31:22]</span>
+                        <span class="message info">WiFi connected to Tushar</span>
+                    </div>
+                    <div class="log-entry">
+                        <span class="timestamp">[12:32:15]</span>
+                        <span class="message success">Bluetooth device connected</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="controls">
+            <button onclick="simulateBluetoothDisconnect()">Simulate BT Disconnect</button>
+            <button onclick="simulateButtonPress()">Simulate Button Press</button>
+            <button class="emergency" onclick="silenceAlarm()">Silence Alarm</button>
+        </div>
+        
+        <div class="device-info" style="padding: 20px;">
+            ESP32 Security System | WiFi: Tushar | Telegram Bot: Active | Chat ID: 7143533012
+        </div>
+    </div>
+
+    <script>
+        // Initialization
+        const logContainer = document.getElementById('log-container');
+        const bluetoothStatus = document.getElementById('bluetooth-status');
+        const buttonStatus = document.getElementById('button-status');
+        const lastPress = document.getElementById('last-press');
+        let alarmActive = false;
+        
+        // Add log entry
+        function addLogEntry(message, type) {
+            const now = new Date();
+            const timestamp = [${now.getHours()}:${now.getMinutes()}:${now.getSeconds()}];
+            
+            const logEntry = document.createElement('div');
+            logEntry.className = 'log-entry';
+            logEntry.innerHTML = `
+                <span class="timestamp">${timestamp}</span>
+                <span class="message ${type}">${message}</span>
+            `;
+            
+            logContainer.appendChild(logEntry);
+            logContainer.scrollTop = logContainer.scrollHeight;
+        }
+        
+        // Simulate Bluetooth disconnect
+        function simulateBluetoothDisconnect() {
+            bluetoothStatus.textContent = 'DISCONNECTED';
+            bluetoothStatus.className = 'bluetooth-status disconnected';
+            addLogEntry('Bluetooth device disconnected', 'alert');
+            activateAlarm();
+        }
+        
+        // Simulate button press
+        function simulateButtonPress() {
+            const now = new Date();
+            lastPress.textContent = ${now.getHours()}:${now.getMinutes()}:${now.getSeconds()};
+            
+            buttonStatus.textContent = 'ALERT TRIGGERED';
+            buttonStatus.className = 'button-status alert-active';
+            addLogEntry('Danger! Button pressed', 'alert');
+            activateAlarm();
+            
+            // Reset after 15 seconds
+            setTimeout(() => {
+                if (!alarmActive) {
+                    buttonStatus.textContent = 'INACTIVE';
+                    buttonStatus.className = 'button-status';
+                    addLogEntry('Button alert cleared', 'success');
+                }
+            }, 15000);
+        }
+        
+        // Activate alarm
+        function activateAlarm() {
+            alarmActive = true;
+            document.getElementById('system-status').className = 'status-indicator inactive';
+            document.querySelector('.status-item:nth-child(3) span').textContent = 'System: Alert!';
+        }
+        
+        // Silence alarm
+        function silenceAlarm() {
+            alarmActive = false;
+            document.getElementById('system-status').className = 'status-indicator active';
+            document.querySelector('.status-item:nth-child(3) span').textContent = 'System: Active';
+            
+            bluetoothStatus.textContent = 'CONNECTED';
+            bluetoothStatus.className = 'bluetooth-status connected';
+            
+            buttonStatus.textContent = 'INACTIVE';
+            buttonStatus.className = 'button-status';
+            
+            addLogEntry('Alarm silenced by user', 'info');
+        }
+        
+        // Initial log entries
+        setTimeout(() => {
+            addLogEntry('Telegram message sent: ESP32 online ✅ (Bluetooth monitoring)', 'success');
+        }, 1000);
+        
+        setTimeout(() => {
+            addLogEntry('Bluetooth device connected', 'success');
+        }, 2000);
+    </script>
+</body>
+</html>
